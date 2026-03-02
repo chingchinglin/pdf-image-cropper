@@ -8,24 +8,33 @@
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: -apple-system, "Microsoft JhengHei", sans-serif; background: #f0f2f5; }
-h1 { text-align: center; padding: 20px 16px 4px; color: #1a1a2e; font-size: 1.5rem; }
-.subtitle { text-align: center; color: #666; font-size: 0.85rem; margin-bottom: 12px; }
+h1 { text-align: center; padding: 0; color: #1a1a2e; font-size: 2.8rem; margin: 20px 0 28px; letter-spacing: -0.5px; }
+.subtitle { text-align: center; color: #444; font-size: 1.35rem; margin: 0; line-height: 1.6; white-space: nowrap; }
+
+.landing {
+  margin: 0 auto; padding: 0 24px;
+  display: flex; flex-direction: column; align-items: center; gap: 24px;
+  min-height: calc(100vh - 60px); justify-content: center;
+}
+.landing .drop-zone,
+.landing .instructions,
+.landing .footer { width: 100%; max-width: 720px; }
 
 /* Instructions */
 .instructions {
-  max-width: 600px; margin: 0 auto 8px; background: #fff; border-radius: 12px;
+  margin: 0; background: #fff; border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0,0,0,.06); overflow: hidden;
 }
 .instructions summary {
-  padding: 12px 20px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+  padding: 16px 20px; cursor: pointer; font-weight: 600; font-size: 1.2rem;
   color: #0f3460; list-style: none; display: flex; align-items: center; gap: 8px;
 }
 .instructions summary::before { content: '?'; display: inline-flex; align-items: center; justify-content: center;
   width: 22px; height: 22px; background: #0f3460; color: #fff; border-radius: 50%; font-size: 0.75rem; font-weight: 700; }
 .instructions summary::-webkit-details-marker { display: none; }
 .instructions[open] summary { border-bottom: 1px solid #eee; }
-.instructions .content { padding: 16px 20px; font-size: 0.85rem; line-height: 1.8; color: #444; }
-.instructions .content h3 { font-size: 0.9rem; color: #1a1a2e; margin: 12px 0 6px; }
+.instructions .content { padding: 20px 24px; font-size: 1.05rem; line-height: 1.8; color: #444; }
+.instructions .content h3 { font-size: 1.1rem; color: #1a1a2e; margin: 16px 0 8px; }
 .instructions .content h3:first-child { margin-top: 0; }
 .instructions .step-list { padding-left: 0; counter-reset: step; }
 .instructions .step-list li { list-style: none; padding: 4px 0 4px 32px; position: relative; }
@@ -39,16 +48,19 @@ h1 { text-align: center; padding: 20px 16px 4px; color: #1a1a2e; font-size: 1.5r
 .kbd { display: inline-block; padding: 1px 6px; background: #f0f2f5; border: 1px solid #ccc;
   border-radius: 4px; font-family: monospace; font-size: 0.8rem; }
 .feature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-top: 6px; }
-.feature-grid span::before { content: '\2713 '; color: #27ae60; font-weight: 700; }
+.feature-grid.single-col { grid-template-columns: 1fr; }
+.feature-grid span::before { content: '\2713\00a0'; color: #27ae60; font-weight: 700; }
 
 .drop-zone {
-  border: 3px dashed #adb5bd; border-radius: 16px; padding: 80px 20px;
-  text-align: center; color: #666; font-size: 1.1rem; cursor: pointer;
-  transition: all .2s; margin: 20px auto; max-width: 600px; background: #fff;
+  border: 3px dashed #adb5bd; border-radius: 16px; padding: 36px 24px;
+  text-align: center; color: #555; font-size: 1.35rem; cursor: pointer;
+  transition: all .2s; margin: 0; background: #fff;
 }
 .drop-zone:hover, .drop-zone.dragover { border-color: #0f3460; background: #eef2ff; color: #0f3460; }
 .drop-zone input { display: none; }
-.drop-zone .hint { font-size: 0.85rem; color: #999; margin-top: 8px; }
+.drop-zone .upload-icon { width: 44px; height: 44px; margin-bottom: 12px; opacity: 0.7; }
+.drop-zone:hover .upload-icon { opacity: 1; }
+.drop-zone .hint { font-size: 1.05rem; color: #999; margin-top: 12px; }
 
 .app { display: none; }
 .top-bar {
@@ -159,54 +171,76 @@ h1 { text-align: center; padding: 20px 16px 4px; color: #1a1a2e; font-size: 1.5r
   z-index: 999; font-size: 1.1rem; color: #0f3460;
 }
 .loading-overlay .progress { margin-top: 12px; font-size: 0.9rem; color: #666; }
+
+.footer {
+  text-align: center; padding: 0; font-size: 0.95rem; color: #999;
+}
+.footer a { color: #0f3460; text-decoration: none; font-weight: 600; }
+.footer a:hover { text-decoration: underline; }
+.footer-fixed {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 101;
+  background: rgba(255,255,255,.9); border-top: 1px solid #eee;
+  text-align: center; padding: 6px; font-size: 0.75rem; color: #999;
+  backdrop-filter: blur(4px);
+}
+.footer-fixed a { color: #0f3460; text-decoration: none; font-weight: 600; }
+.footer-fixed a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
 
-<h1>PDF Image Cropper</h1>
-<div class="subtitle">PDF 圖片裁切工具 — 開啟 PDF，框選區域，批次匯出裁切圖片</div>
-
-<details class="instructions">
-  <summary>使用說明 How to Use</summary>
-  <div class="content">
-    <h3>操作步驟 Steps</h3>
-    <ol class="step-list">
-      <li>拖放或選擇一份 PDF 檔案（也可以選多張圖片）<br><em>Drag & drop a PDF file, or select image files</em></li>
-      <li>在左側縮圖選擇頁面，於頁面上<strong>點擊左上角</strong><br><em>Click the top-left corner of the region you want to crop</em></li>
-      <li><strong>點擊右下角</strong> — 自動裁切，結果立即出現在右側面板<br><em>Click the bottom-right corner — auto-crops and shows in the right panel</em></li>
-      <li>同一頁可重複裁切多個區域，也可切換到其他頁面繼續<br><em>Repeat on the same page or switch to other pages</em></li>
-      <li>全部裁完後，按右上角「全部匯出」一次下載所有圖片<br><em>Click "Export All" to download all cropped images at once</em></li>
-    </ol>
-
-    <h3>快捷鍵 Keyboard Shortcuts</h3>
-    <div class="feature-grid">
-      <span><span class="kbd">←</span> <span class="kbd">→</span> 切換頁面</span>
-      <span><span class="kbd">Esc</span> 重設目前選取</span>
-    </div>
-
-    <h3>特色 Features</h3>
-    <div class="feature-grid">
-      <span>純前端，不上傳檔案</span>
-      <span>Client-side only, no upload</span>
-      <span>支援 PDF / PNG / JPG</span>
-      <span>PDF / PNG / JPG supported</span>
-      <span>同頁可裁切多個區域</span>
-      <span>Multiple crops per page</span>
-      <span>裁切結果即時預覽</span>
-      <span>Real-time crop preview</span>
-      <span>一鍵批次匯出</span>
-      <span>One-click batch export</span>
-      <span>高解析度輸出 (200 dpi)</span>
-      <span>High-resolution output</span>
-    </div>
+<div class="landing" id="landing">
+  <div>
+    <h1>PDF Image Cropper</h1>
+    <div class="subtitle">擷取 PDF 圖檔的工具，只需要三步驟：上傳 PDF 檔、框選圖片範圍、下載</div>
   </div>
-</details>
 
-<div class="drop-zone" id="dropZone">
-  <div>將 PDF 拖放到此處，或點擊選擇檔案</div>
-  <div class="hint">Drop a PDF here, or click to select files (PDF / PNG / JPG)</div>
-  <input type="file" id="fileInput" accept=".pdf,image/*" multiple>
+  <div class="drop-zone" id="dropZone">
+    <svg class="upload-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M24 6L24 30" stroke="#0f3460" stroke-width="3" stroke-linecap="round"/>
+      <path d="M16 14L24 6L32 14" stroke="#0f3460" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M8 28V38C8 40.2091 9.79086 42 12 42H36C38.2091 42 40 40.2091 40 38V28" stroke="#0f3460" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <div>將檔案拖放到此處，或點擊選擇檔案</div>
+    <div class="hint">支援 PDF / PNG / JPG</div>
+    <input type="file" id="fileInput" accept=".pdf,image/*" multiple>
+  </div>
+
+  <details class="instructions">
+    <summary>使用說明</summary>
+    <div class="content">
+      <h3>操作步驟</h3>
+      <ol class="step-list">
+        <li>拖放或選擇一份 PDF 檔案（也可以選多張圖片）</li>
+        <li>在頁面上<strong>點擊左上角，再點擊右下角</strong>框選出範圍 — 自動裁切並出現在右側面板
+          <img src="demo.png" alt="框選範圍示意圖" style="display:block; max-width:100%; margin:10px 0; border-radius:8px; border:2px solid #dee2e6;">
+        </li>
+        <li>同一頁可重複裁切多個區域，也可切換到其他頁面繼續</li>
+        <li>全部裁完後，按右上角「全部匯出」一次下載所有圖片</li>
+      </ol>
+
+      <h3>快捷鍵</h3>
+      <div class="feature-grid single-col">
+        <span><span class="kbd">←</span> <span class="kbd">→</span> 切換頁面</span>
+        <span><span class="kbd">Esc</span> 重設目前選取</span>
+      </div>
+
+      <h3>特色</h3>
+      <div class="feature-grid single-col">
+        <span>純前端，不上傳檔案</span>
+        <span>支援 PDF / PNG / JPG</span>
+        <span>同頁可裁切多個區域</span>
+        <span>裁切結果即時預覽</span>
+        <span>一鍵批次匯出</span>
+        <span>高解析度輸出 (200 dpi)</span>
+      </div>
+    </div>
+  </details>
+
+  <div class="footer">&copy; 2026 <a href="https://www.jutor.ai/" target="_blank" rel="noopener">Jutor AI 英語家教</a></div>
 </div>
+
+<div class="footer-fixed" id="footerFixed" style="display:none">&copy; 2026 <a href="https://www.jutor.ai/" target="_blank" rel="noopener">Jutor AI 英語家教</a></div>
 
 <div class="loading-overlay" id="loading" style="display:none">
   <div id="loadingText">正在載入 PDF...</div>
@@ -301,7 +335,7 @@ async function handleFiles(files) {
    ================================================================ */
 async function loadPDF(file) {
   loading.style.display = 'flex';
-  dropZone.style.display = 'none';
+  $('landing').style.display = 'none';
   $('loadingText').textContent = '正在載入 PDF...';
 
   const buf = await file.arrayBuffer();
@@ -372,7 +406,7 @@ async function loadPDF(file) {
    ================================================================ */
 async function loadImages(files) {
   loading.style.display = 'flex';
-  dropZone.style.display = 'none';
+  $('landing').style.display = 'none';
   $('loadingText').textContent = '正在載入圖片...';
 
   const sorted = Array.from(files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -406,6 +440,7 @@ async function loadImages(files) {
    ================================================================ */
 function startApp() {
   app.style.display = 'block';
+  $('footerFixed').style.display = 'block';
   currentPage = -1;
   savedCrops = [];
   autoIdx = 1;
@@ -722,7 +757,8 @@ $('btnReset').addEventListener('click', () => {
 $('btnLoadNew').addEventListener('click', () => {
   pages = []; thumbs = []; currentPage = -1; savedCrops = []; autoIdx = 1;
   app.style.display = 'none';
-  dropZone.style.display = 'block';
+  $('footerFixed').style.display = 'none';
+  $('landing').style.display = '';
   fileInput.value = '';
 });
 

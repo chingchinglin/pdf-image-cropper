@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="PDF Image Cropper — Open a PDF, mark regions, and batch export cropped images. No upload, runs entirely in your browser.">
+<title>PDF Image Cropper — PDF 圖片裁切工具</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, "Microsoft JhengHei", sans-serif; background: #f0f2f5; }
+h1 { text-align: center; padding: 20px 16px 4px; color: #1a1a2e; font-size: 1.5rem; }
+.subtitle { text-align: center; color: #666; font-size: 0.85rem; margin-bottom: 12px; }
+
+/* Instructions */
+.instructions {
+  max-width: 600px; margin: 0 auto 8px; background: #fff; border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.06); overflow: hidden;
+}
+.instructions summary {
+  padding: 12px 20px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+  color: #0f3460; list-style: none; display: flex; align-items: center; gap: 8px;
+}
+.instructions summary::before { content: '?'; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; background: #0f3460; color: #fff; border-radius: 50%; font-size: 0.75rem; font-weight: 700; }
+.instructions summary::-webkit-details-marker { display: none; }
+.instructions[open] summary { border-bottom: 1px solid #eee; }
+.instructions .content { padding: 16px 20px; font-size: 0.85rem; line-height: 1.8; color: #444; }
+.instructions .content h3 { font-size: 0.9rem; color: #1a1a2e; margin: 12px 0 6px; }
+.instructions .content h3:first-child { margin-top: 0; }
+.instructions .step-list { padding-left: 0; counter-reset: step; }
+.instructions .step-list li { list-style: none; padding: 4px 0 4px 32px; position: relative; }
+.instructions .step-list li::before {
+  counter-increment: step; content: counter(step);
+  position: absolute; left: 0; top: 4px;
+  width: 22px; height: 22px; background: #eef2ff; color: #0f3460;
+  border-radius: 50%; font-size: 0.75rem; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.kbd { display: inline-block; padding: 1px 6px; background: #f0f2f5; border: 1px solid #ccc;
+  border-radius: 4px; font-family: monospace; font-size: 0.8rem; }
+.feature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-top: 6px; }
+.feature-grid span::before { content: '\2713 '; color: #27ae60; font-weight: 700; }
+
+.drop-zone {
+  border: 3px dashed #adb5bd; border-radius: 16px; padding: 80px 20px;
+  text-align: center; color: #666; font-size: 1.1rem; cursor: pointer;
+  transition: all .2s; margin: 20px auto; max-width: 600px; background: #fff;
+}
+.drop-zone:hover, .drop-zone.dragover { border-color: #0f3460; background: #eef2ff; color: #0f3460; }
+.drop-zone input { display: none; }
+.drop-zone .hint { font-size: 0.85rem; color: #999; margin-top: 8px; }
+
+.app { display: none; }
+.top-bar {
+  position: sticky; top: 0; z-index: 100;
+  background: #fff; border-bottom: 2px solid #dee2e6;
+  padding: 10px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.top-bar .filename { font-weight: 700; color: #0f3460; font-size: 0.95rem; }
+
+.btn {
+  padding: 7px 14px; border: none; border-radius: 8px; cursor: pointer;
+  font-size: 0.82rem; font-weight: 600; transition: all .15s; white-space: nowrap;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: #0f3460; color: #fff; }
+.btn-primary:hover { background: #16213e; }
+.btn-danger { background: #e94560; color: #fff; }
+.btn-danger:hover { background: #c0392b; }
+.btn-secondary { background: #e2e8f0; color: #333; }
+.btn-secondary:hover { background: #cbd5e1; }
+.btn-success { background: #27ae60; color: #fff; }
+.btn-success:hover { background: #219a52; }
+
+.main-layout { display: flex; height: calc(100vh - 100px); }
+
+.sidebar {
+  width: 140px; min-width: 140px; background: #fff; border-right: 2px solid #dee2e6;
+  overflow-y: auto; padding: 8px;
+}
+.thumb {
+  cursor: pointer; border: 3px solid transparent; border-radius: 8px;
+  margin-bottom: 6px; padding: 3px; transition: all .15s; position: relative;
+}
+.thumb:hover { border-color: #adb5bd; }
+.thumb.active { border-color: #0f3460; background: #eef2ff; }
+.thumb canvas { width: 100%; display: block; border-radius: 4px; }
+.thumb .page-label { text-align: center; font-size: 0.7rem; color: #666; margin-top: 2px; font-weight: 600; }
+.thumb .crop-badge {
+  position: absolute; top: 6px; right: 6px;
+  background: #e94560; color: #fff; font-size: 0.65rem; font-weight: 700;
+  width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+}
+
+.canvas-area {
+  flex: 1; overflow: auto; padding: 16px; background: #e9ecef;
+  display: flex; flex-direction: column; align-items: center;
+}
+.page-canvas-container {
+  position: relative; display: inline-block; cursor: crosshair; margin-bottom: 16px;
+}
+.page-canvas-container canvas { display: block; }
+
+.status-bar {
+  padding: 8px 16px; background: #fff; border-radius: 8px;
+  font-size: 0.85rem; color: #0f3460; text-align: center; margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06); width: 100%; max-width: 800px;
+}
+
+.crop-toolbar {
+  display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap;
+}
+.crop-toolbar label { font-size: 0.82rem; color: #555; font-weight: 600; }
+.crop-toolbar input[type="text"] {
+  padding: 5px 10px; border: 2px solid #dee2e6; border-radius: 8px;
+  font-size: 0.85rem; width: 220px; outline: none;
+}
+.crop-toolbar input[type="text"]:focus { border-color: #0f3460; }
+
+.crop-panel {
+  width: 320px; min-width: 320px; background: #fff; border-left: 2px solid #dee2e6;
+  overflow-y: auto; padding: 12px;
+}
+.crop-panel-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #dee2e6;
+}
+.crop-panel-title { font-size: 0.95rem; font-weight: 700; color: #333; }
+.crop-item {
+  background: #f8f9fa; border-radius: 10px; padding: 10px; margin-bottom: 10px;
+  border: 2px solid #dee2e6; transition: border-color .15s;
+}
+.crop-item:hover { border-color: #0f3460; }
+.crop-item canvas { width: 100%; border-radius: 6px; display: block; margin-bottom: 6px; }
+.crop-item .crop-name { font-weight: 600; color: #333; font-size: 0.85rem; margin-bottom: 2px; }
+.crop-item .crop-info { font-size: 0.75rem; color: #888; margin-bottom: 6px; }
+.crop-item .crop-actions { display: flex; gap: 5px; }
+.crop-item .crop-actions .btn { font-size: 0.75rem; padding: 4px 10px; }
+.empty-msg { color: #adb5bd; font-size: 0.85rem; text-align: center; padding: 30px 10px; }
+
+/* Selection overlays - all inside .page-canvas-container */
+.sel-dot {
+  position: absolute; width: 14px; height: 14px;
+  background: #e94560; border: 2px solid #fff; border-radius: 50%;
+  pointer-events: none; z-index: 20; transform: translate(-50%, -50%);
+  box-shadow: 0 1px 4px rgba(0,0,0,.3);
+}
+.sel-rect { position: absolute; border: 3px solid #e94560; pointer-events: none; z-index: 15; }
+.sel-dim { position: absolute; background: rgba(233,69,96,.2); pointer-events: none; z-index: 10; }
+.saved-rect { position: absolute; border: 2px dashed #27ae60; pointer-events: none; z-index: 8; }
+.saved-label {
+  position: absolute; background: #27ae60; color: #fff; font-size: 0.65rem;
+  padding: 1px 6px; border-radius: 0 0 4px 0; pointer-events: none; z-index: 9; font-weight: 600;
+}
+
+.loading-overlay {
+  position: fixed; inset: 0; background: rgba(255,255,255,.9);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 999; font-size: 1.1rem; color: #0f3460;
+}
+.loading-overlay .progress { margin-top: 12px; font-size: 0.9rem; color: #666; }
+</style>
+</head>
+<body>
+
+<h1>PDF Image Cropper</h1>
+<div class="subtitle">PDF 圖片裁切工具 — 開啟 PDF，框選區域，批次匯出裁切圖片</div>
+
+<details class="instructions">
+  <summary>使用說明 How to Use</summary>
+  <div class="content">
+    <h3>操作步驟 Steps</h3>
+    <ol class="step-list">
+      <li>拖放或選擇一份 PDF 檔案（也可以選多張圖片）<br><em>Drag & drop a PDF file, or select image files</em></li>
+      <li>在左側縮圖選擇頁面，於頁面上<strong>點擊左上角</strong><br><em>Click the top-left corner of the region you want to crop</em></li>
+      <li><strong>點擊右下角</strong> — 自動裁切，結果立即出現在右側面板<br><em>Click the bottom-right corner — auto-crops and shows in the right panel</em></li>
+      <li>同一頁可重複裁切多個區域，也可切換到其他頁面繼續<br><em>Repeat on the same page or switch to other pages</em></li>
+      <li>全部裁完後，按右上角「全部匯出」一次下載所有圖片<br><em>Click "Export All" to download all cropped images at once</em></li>
+    </ol>
+
+    <h3>快捷鍵 Keyboard Shortcuts</h3>
+    <div class="feature-grid">
+      <span><span class="kbd">←</span> <span class="kbd">→</span> 切換頁面</span>
+      <span><span class="kbd">Esc</span> 重設目前選取</span>
+    </div>
+
+    <h3>特色 Features</h3>
+    <div class="feature-grid">
+      <span>純前端，不上傳檔案</span>
+      <span>Client-side only, no upload</span>
+      <span>支援 PDF / PNG / JPG</span>
+      <span>PDF / PNG / JPG supported</span>
+      <span>同頁可裁切多個區域</span>
+      <span>Multiple crops per page</span>
+      <span>裁切結果即時預覽</span>
+      <span>Real-time crop preview</span>
+      <span>一鍵批次匯出</span>
+      <span>One-click batch export</span>
+      <span>高解析度輸出 (200 dpi)</span>
+      <span>High-resolution output</span>
+    </div>
+  </div>
+</details>
+
+<div class="drop-zone" id="dropZone">
+  <div>將 PDF 拖放到此處，或點擊選擇檔案</div>
+  <div class="hint">Drop a PDF here, or click to select files (PDF / PNG / JPG)</div>
+  <input type="file" id="fileInput" accept=".pdf,image/*" multiple>
+</div>
+
+<div class="loading-overlay" id="loading" style="display:none">
+  <div id="loadingText">正在載入 PDF...</div>
+  <div class="progress" id="loadingProgress"></div>
+</div>
+
+<div class="app" id="app">
+  <div class="top-bar">
+    <span class="filename" id="pdfName"></span>
+    <span id="pageInfo" style="font-size:0.82rem; color:#666;"></span>
+    <div style="flex:1"></div>
+    <button class="btn btn-secondary" id="btnLoadNew">開啟其他檔案</button>
+    <button class="btn btn-success" id="btnExportAll" style="display:none">全部匯出</button>
+  </div>
+
+  <div class="main-layout">
+    <div class="sidebar" id="sidebar"></div>
+
+    <div class="canvas-area" id="canvasArea">
+      <div class="crop-toolbar">
+        <label>裁切名稱：</label>
+        <input type="text" id="cropName" placeholder="例：Q20-21_passage">
+        <button class="btn btn-secondary" id="btnReset">重設選取</button>
+      </div>
+      <div class="status-bar" id="statusBar">載入 PDF 後即可開始裁切</div>
+      <div class="page-canvas-container" id="container">
+        <canvas id="pageCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="crop-panel">
+      <div class="crop-panel-header">
+        <span class="crop-panel-title">已裁切 (<span id="cropCount">0</span>)</span>
+      </div>
+      <div id="cropList"><div class="empty-msg">在頁面上點左上＋右下<br>自動裁切並出現在這裡</div></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+
+/* ================================================================
+   STATE
+   ================================================================ */
+let pages = [];       // [{ canvas: OffscreenCanvas, w, h }]  — full-res, pre-rendered
+let thumbs = [];      // [Canvas] — small thumbnails
+let currentPage = -1;
+let click1 = null;    // { rx, ry } real pixel coords on full-res canvas
+let savedCrops = [];  // [{ name, dataUrl, page, rect:[x1,y1,x2,y2], w, h }]
+let autoIdx = 1;
+
+/* ================================================================
+   DOM REFS
+   ================================================================ */
+const $ = id => document.getElementById(id);
+const dropZone = $('dropZone');
+const fileInput = $('fileInput');
+const loading = $('loading');
+const app = $('app');
+const sidebar = $('sidebar');
+const container = $('container');
+const pageCanvas = $('pageCanvas');
+const statusBar = $('statusBar');
+const cropNameInput = $('cropName');
+const cropList = $('cropList');
+const cropCount = $('cropCount');
+const exportAllBtn = $('btnExportAll');
+
+/* ================================================================
+   FILE INPUT
+   ================================================================ */
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); handleFiles(e.dataTransfer.files); });
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+async function handleFiles(files) {
+  if (!files.length) return;
+  const f = files[0];
+  if (f.type === 'application/pdf' || f.name.endsWith('.pdf')) {
+    await loadPDF(f);
+  } else {
+    await loadImages(files);
+  }
+}
+
+/* ================================================================
+   PDF LOADING — render ALL pages upfront, with fallback scale
+   ================================================================ */
+async function loadPDF(file) {
+  loading.style.display = 'flex';
+  dropZone.style.display = 'none';
+  $('loadingText').textContent = '正在載入 PDF...';
+
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const n = pdf.numPages;
+
+  $('pdfName').textContent = file.name;
+  $('pageInfo').textContent = `${n} 頁`;
+
+  pages = [];
+  thumbs = [];
+
+  for (let i = 1; i <= n; i++) {
+    $('loadingProgress').textContent = `第 ${i} / ${n} 頁...`;
+
+    let rendered = false;
+    // Try scale 2 first, fall back to 1.5 then 1
+    for (const scale of [2, 1.5, 1]) {
+      try {
+        const page = await pdf.getPage(i);
+        const vp = page.getViewport({ scale });
+        const c = document.createElement('canvas');
+        c.width = vp.width;
+        c.height = vp.height;
+        const ctx = c.getContext('2d');
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+        pages.push({ canvas: c, w: vp.width, h: vp.height });
+
+        // Thumbnail
+        const tw = 120;
+        const ts = tw / vp.width;
+        const tc = document.createElement('canvas');
+        tc.width = tw;
+        tc.height = Math.round(vp.height * ts);
+        tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
+        thumbs.push(tc);
+
+        rendered = true;
+        break;
+      } catch (err) {
+        console.warn(`Page ${i} failed at scale ${scale}:`, err);
+      }
+    }
+
+    if (!rendered) {
+      // Placeholder for failed pages
+      const c = document.createElement('canvas');
+      c.width = 800; c.height = 1100;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#eee'; ctx.fillRect(0, 0, 800, 1100);
+      ctx.fillStyle = '#999'; ctx.font = '24px sans-serif';
+      ctx.fillText(`第 ${i} 頁載入失敗`, 250, 550);
+      pages.push({ canvas: c, w: 800, h: 1100 });
+      const tc = document.createElement('canvas');
+      tc.width = 120; tc.height = 165;
+      tc.getContext('2d').drawImage(c, 0, 0, 120, 165);
+      thumbs.push(tc);
+    }
+  }
+
+  loading.style.display = 'none';
+  startApp();
+}
+
+/* ================================================================
+   IMAGE LOADING
+   ================================================================ */
+async function loadImages(files) {
+  loading.style.display = 'flex';
+  dropZone.style.display = 'none';
+  $('loadingText').textContent = '正在載入圖片...';
+
+  const sorted = Array.from(files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  pages = [];
+  thumbs = [];
+
+  $('pdfName').textContent = sorted.length > 1 ? `${sorted.length} 張圖片` : sorted[0].name;
+  $('pageInfo').textContent = `${sorted.length} 頁`;
+
+  for (let i = 0; i < sorted.length; i++) {
+    $('loadingProgress').textContent = `第 ${i + 1} / ${sorted.length} 張...`;
+    const url = await new Promise(r => { const fr = new FileReader(); fr.onload = e => r(e.target.result); fr.readAsDataURL(sorted[i]); });
+    const img = await new Promise(r => { const im = new Image(); im.onload = () => r(im); im.src = url; });
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    pages.push({ canvas: c, w: c.width, h: c.height });
+    const tw = 120, ts = tw / c.width;
+    const tc = document.createElement('canvas');
+    tc.width = tw; tc.height = Math.round(c.height * ts);
+    tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
+    thumbs.push(tc);
+  }
+
+  loading.style.display = 'none';
+  startApp();
+}
+
+/* ================================================================
+   APP INIT
+   ================================================================ */
+function startApp() {
+  app.style.display = 'block';
+  currentPage = -1;
+  savedCrops = [];
+  autoIdx = 1;
+  renderSidebar();
+  renderCropList();
+  goToPage(0);
+}
+
+/* ================================================================
+   SIDEBAR
+   ================================================================ */
+function renderSidebar() {
+  sidebar.innerHTML = '';
+  for (let i = 0; i < pages.length; i++) {
+    const div = document.createElement('div');
+    div.className = 'thumb' + (i === currentPage ? ' active' : '');
+    div.addEventListener('click', () => goToPage(i));
+
+    // Clone thumbnail
+    const tc = document.createElement('canvas');
+    tc.width = thumbs[i].width; tc.height = thumbs[i].height;
+    tc.getContext('2d').drawImage(thumbs[i], 0, 0);
+    div.appendChild(tc);
+
+    const lbl = document.createElement('div');
+    lbl.className = 'page-label';
+    lbl.textContent = `第 ${i + 1} 頁`;
+    div.appendChild(lbl);
+
+    const cnt = savedCrops.filter(c => c.page === i).length;
+    if (cnt > 0) {
+      const badge = document.createElement('div');
+      badge.className = 'crop-badge';
+      badge.textContent = cnt;
+      div.appendChild(badge);
+    }
+    sidebar.appendChild(div);
+  }
+}
+
+/* ================================================================
+   GO TO PAGE — synchronous, everything pre-rendered
+   ================================================================ */
+function goToPage(idx) {
+  if (idx < 0 || idx >= pages.length) return;
+  currentPage = idx;
+  const pg = pages[idx];
+
+  // Fit to available width
+  const areaW = $('canvasArea').clientWidth - 40;
+  const displayScale = Math.min(1, areaW / pg.w);
+
+  pageCanvas.width = pg.w;
+  pageCanvas.height = pg.h;
+  pageCanvas.style.width = Math.round(pg.w * displayScale) + 'px';
+  pageCanvas.style.height = Math.round(pg.h * displayScale) + 'px';
+  pageCanvas.getContext('2d').drawImage(pg.canvas, 0, 0);
+
+  clearSelection();
+  renderSidebar();
+  renderSavedRectsOnPage();
+  cropNameInput.value = `crop_p${String(idx + 1).padStart(2, '0')}_${autoIdx}`;
+  statusBar.textContent = `第 ${idx + 1} / ${pages.length} 頁 — 點擊左上角開始裁切`;
+}
+
+/* ================================================================
+   SELECTION OVERLAYS
+   ================================================================ */
+function clearOverlayElements() {
+  container.querySelectorAll('.sel-dot, .sel-rect, .sel-dim').forEach(el => el.remove());
+}
+
+function clearSelection() {
+  click1 = null;
+  clearOverlayElements();
+}
+
+function addDot(cx, cy) {
+  const d = document.createElement('div');
+  d.className = 'sel-dot';
+  d.style.left = cx + 'px';
+  d.style.top = cy + 'px';
+  container.appendChild(d);
+}
+
+function addRectAndDim(cx1, cy1, cx2, cy2) {
+  const cw = pageCanvas.clientWidth;
+  const ch = pageCanvas.clientHeight;
+
+  // Red selection rect
+  const r = document.createElement('div');
+  r.className = 'sel-rect';
+  r.style.left = cx1 + 'px'; r.style.top = cy1 + 'px';
+  r.style.width = (cx2 - cx1) + 'px'; r.style.height = (cy2 - cy1) + 'px';
+  container.appendChild(r);
+
+  // Dim overlays (4 strips around selection)
+  const dims = [
+    [0, 0, cw, cy1],                         // top
+    [0, cy2, cw, ch - cy2],                   // bottom
+    [0, cy1, cx1, cy2 - cy1],                 // left
+    [cx2, cy1, cw - cx2, cy2 - cy1],          // right
+  ];
+  dims.forEach(([l, t, w, h]) => {
+    if (w <= 0 || h <= 0) return;
+    const d = document.createElement('div');
+    d.className = 'sel-dim';
+    d.style.left = l + 'px'; d.style.top = t + 'px';
+    d.style.width = w + 'px'; d.style.height = h + 'px';
+    container.appendChild(d);
+  });
+}
+
+function renderSavedRectsOnPage() {
+  container.querySelectorAll('.saved-rect, .saved-label').forEach(el => el.remove());
+  const pg = pages[currentPage];
+  if (!pg) return;
+  const sx = pageCanvas.clientWidth / pg.w;
+  const sy = pageCanvas.clientHeight / pg.h;
+
+  savedCrops.filter(c => c.page === currentPage).forEach(crop => {
+    const [x1, y1, x2, y2] = crop.rect;
+    const div = document.createElement('div');
+    div.className = 'saved-rect';
+    div.style.left = Math.round(x1 * sx) + 'px';
+    div.style.top = Math.round(y1 * sy) + 'px';
+    div.style.width = Math.round((x2 - x1) * sx) + 'px';
+    div.style.height = Math.round((y2 - y1) * sy) + 'px';
+    container.appendChild(div);
+
+    const lbl = document.createElement('div');
+    lbl.className = 'saved-label';
+    lbl.textContent = crop.name;
+    lbl.style.left = Math.round(x1 * sx) + 'px';
+    lbl.style.top = Math.round(y1 * sy) + 'px';
+    container.appendChild(lbl);
+  });
+}
+
+/* ================================================================
+   CLICK → AUTO CROP
+   ================================================================ */
+container.addEventListener('click', e => {
+  // Only respond to clicks on the canvas itself
+  if (e.target !== pageCanvas) return;
+  if (currentPage < 0 || !pages[currentPage]) return;
+
+  const pg = pages[currentPage];
+  const rect = pageCanvas.getBoundingClientRect();
+  const cx = e.clientX - rect.left;   // click position in CSS pixels
+  const cy = e.clientY - rect.top;
+  const scaleX = pg.w / pageCanvas.clientWidth;
+  const scaleY = pg.h / pageCanvas.clientHeight;
+  const rx = Math.round(cx * scaleX);  // real pixel on full-res canvas
+  const ry = Math.round(cy * scaleY);
+
+  if (!click1) {
+    // ── First click: top-left ──
+    click1 = { rx, ry };
+    clearOverlayElements();
+    addDot(cx, cy);
+    statusBar.textContent = `左上角 (${rx}, ${ry}) — 請點擊右下角`;
+  } else {
+    // ── Second click: bottom-right → auto crop & save ──
+    const x1 = Math.min(click1.rx, rx);
+    const y1 = Math.min(click1.ry, ry);
+    const x2 = Math.max(click1.rx, rx);
+    const y2 = Math.max(click1.ry, ry);
+    const w = x2 - x1;
+    const h = y2 - y1;
+
+    if (w < 10 || h < 10) {
+      statusBar.textContent = '選取範圍太小，請重新點擊左上角';
+      click1 = null;
+      clearOverlayElements();
+      return;
+    }
+
+    // Show selection briefly
+    const sx = pageCanvas.clientWidth / pg.w;
+    const sy = pageCanvas.clientHeight / pg.h;
+    clearOverlayElements();
+    addDot(Math.round(x1 * sx), Math.round(y1 * sy));
+    addDot(Math.round(x2 * sx), Math.round(y2 * sy));
+    addRectAndDim(
+      Math.round(x1 * sx), Math.round(y1 * sy),
+      Math.round(x2 * sx), Math.round(y2 * sy)
+    );
+
+    // Crop from full-res canvas
+    const cropCanvas = document.createElement('canvas');
+    cropCanvas.width = w;
+    cropCanvas.height = h;
+    cropCanvas.getContext('2d').drawImage(pg.canvas, x1, y1, w, h, 0, 0, w, h);
+
+    const name = cropNameInput.value.trim() || `crop_${autoIdx}`;
+    savedCrops.push({
+      name: name + '.png',
+      dataUrl: cropCanvas.toDataURL('image/png'),
+      page: currentPage,
+      rect: [x1, y1, x2, y2],
+      w, h
+    });
+    autoIdx++;
+
+    // Update UI
+    renderCropList();
+    renderSidebar();
+    renderSavedRectsOnPage();
+
+    // Reset for next crop
+    click1 = null;
+    setTimeout(() => {
+      clearOverlayElements();
+      cropNameInput.value = `crop_p${String(currentPage + 1).padStart(2, '0')}_${autoIdx}`;
+      statusBar.textContent = `已儲存「${name}」(${w}×${h}px) — 繼續點擊左上角裁切下一張`;
+    }, 400);
+  }
+});
+
+/* ================================================================
+   CROP LIST (right panel)
+   ================================================================ */
+function renderCropList() {
+  cropCount.textContent = savedCrops.length;
+  exportAllBtn.style.display = savedCrops.length > 0 ? 'inline-block' : 'none';
+
+  if (savedCrops.length === 0) {
+    cropList.innerHTML = '<div class="empty-msg">在頁面上點左上＋右下<br>自動裁切並出現在這裡</div>';
+    return;
+  }
+
+  cropList.innerHTML = '';
+
+  // Show newest first
+  for (let ri = savedCrops.length - 1; ri >= 0; ri--) {
+    const crop = savedCrops[ri];
+    const idx = ri;  // capture for closure
+
+    const item = document.createElement('div');
+    item.className = 'crop-item';
+
+    const nameDiv = document.createElement('div');
+    nameDiv.className = 'crop-name';
+    nameDiv.textContent = crop.name;
+
+    const preview = document.createElement('canvas');
+    const previewImg = new Image();
+    previewImg.onload = () => {
+      const maxW = 280;
+      const s = Math.min(1, maxW / previewImg.width);
+      preview.width = Math.round(previewImg.width * s);
+      preview.height = Math.round(previewImg.height * s);
+      preview.getContext('2d').drawImage(previewImg, 0, 0, preview.width, preview.height);
+    };
+    previewImg.src = crop.dataUrl;
+
+    const info = document.createElement('div');
+    info.className = 'crop-info';
+    info.textContent = `第 ${crop.page + 1} 頁 | ${crop.w}×${crop.h}px`;
+
+    const actions = document.createElement('div');
+    actions.className = 'crop-actions';
+
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'btn btn-primary';
+    dlBtn.textContent = '下載';
+    dlBtn.addEventListener('click', () => download(crop.dataUrl, crop.name));
+
+    const goBtn = document.createElement('button');
+    goBtn.className = 'btn btn-secondary';
+    goBtn.textContent = '跳到此頁';
+    goBtn.addEventListener('click', () => goToPage(crop.page));
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn btn-danger';
+    delBtn.textContent = '刪除';
+    delBtn.addEventListener('click', () => {
+      savedCrops.splice(idx, 1);
+      renderCropList();
+      renderSidebar();
+      renderSavedRectsOnPage();
+    });
+
+    actions.append(dlBtn, goBtn, delBtn);
+    item.append(nameDiv, preview, info, actions);
+    cropList.appendChild(item);
+  }
+
+  // Scroll right panel to top
+  cropList.parentElement.scrollTop = 0;
+}
+
+/* ================================================================
+   DOWNLOAD
+   ================================================================ */
+function download(dataUrl, filename) {
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+/* ================================================================
+   BUTTONS
+   ================================================================ */
+$('btnReset').addEventListener('click', () => {
+  clearSelection();
+  statusBar.textContent = `第 ${currentPage + 1} 頁 — 點擊左上角開始裁切`;
+});
+
+$('btnLoadNew').addEventListener('click', () => {
+  pages = []; thumbs = []; currentPage = -1; savedCrops = []; autoIdx = 1;
+  app.style.display = 'none';
+  dropZone.style.display = 'block';
+  fileInput.value = '';
+});
+
+$('btnExportAll').addEventListener('click', async () => {
+  for (const crop of savedCrops) {
+    download(crop.dataUrl, crop.name);
+    await new Promise(r => setTimeout(r, 300));
+  }
+});
+
+/* ================================================================
+   KEYBOARD
+   ================================================================ */
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape') {
+    clearSelection();
+    statusBar.textContent = `第 ${currentPage + 1} 頁 — 點擊左上角開始裁切`;
+  }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); goToPage(currentPage - 1); }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); goToPage(currentPage + 1); }
+});
+
+</script>
+</body>
+</html>
